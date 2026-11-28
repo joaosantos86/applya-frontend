@@ -12,6 +12,7 @@ import { resetPassword } from '@/lib/api/auth'
 import { ApiError, getUserFacingMessage, rateLimitMessage } from '@/lib/api/client'
 import { hasErrors, validateResetPassword } from '@/lib/validation'
 import type { ResetPasswordFormErrors } from '@/lib/validation'
+import { t } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -72,27 +73,20 @@ async function onSubmit() {
     if (error instanceof ApiError) {
       if (error.code === 'expired_token') {
         tokenError.value = 'expired_token'
-        errorMessage.value =
-          'Este link de redefinição expirou. Solicite um novo link de recuperação.'
+        errorMessage.value = t('auth.reset.expired')
       } else if (error.code === 'token_used') {
         tokenError.value = 'token_used'
-        errorMessage.value = 'Este link já foi utilizado. Solicite um novo link de recuperação.'
+        errorMessage.value = t('auth.reset.used')
       } else if (error.code === 'invalid_token') {
         tokenError.value = 'invalid_token'
-        errorMessage.value = 'Este link de redefinição é inválido.'
+        errorMessage.value = t('auth.reset.invalid')
       } else if (error.code === 'rate_limited') {
         errorMessage.value = rateLimitMessage(error)
       } else {
-        errorMessage.value = getUserFacingMessage(
-          error,
-          'Não foi possível redefinir sua senha. Tente novamente.',
-        )
+        errorMessage.value = getUserFacingMessage(error, t('auth.reset.error'))
       }
     } else {
-      errorMessage.value = getUserFacingMessage(
-        error,
-        'Não foi possível redefinir sua senha. Tente novamente.',
-      )
+      errorMessage.value = getUserFacingMessage(error, t('auth.reset.error'))
     }
   } finally {
     submitting.value = false
@@ -101,16 +95,16 @@ async function onSubmit() {
 </script>
 
 <template>
-  <AuthLayout title="Redefinir senha" description="Escolha uma nova senha para acessar sua conta">
+  <AuthLayout :title="$t('auth.reset.title')" :description="$t('auth.reset.description')">
     <!-- Redefinição concluída (precede os demais estados: após remover o
          token da URL, a view continua exibindo o sucesso) -->
     <div v-if="done" class="space-y-5">
       <CircleCheck class="size-8 text-success" aria-hidden="true" />
       <p class="text-sm text-text-secondary">
-        Senha redefinida com sucesso. Entre com sua nova senha.
+        {{ $t('auth.reset.success') }}
       </p>
       <RouterLink to="/login" class="block">
-        <AppButton block>Ir para o login</AppButton>
+        <AppButton block>{{ $t('auth.goToLogin') }}</AppButton>
       </RouterLink>
     </div>
 
@@ -118,14 +112,14 @@ async function onSubmit() {
     <div v-else-if="!token" class="space-y-5">
       <TriangleAlert class="size-8 text-error" aria-hidden="true" />
       <p class="text-sm text-text-secondary">
-        Link de redefinição inválido. Solicite um novo link de recuperação de senha.
+        {{ $t('auth.reset.missingToken') }}
       </p>
       <div class="space-y-3">
         <RouterLink to="/forgot-password" class="block">
-          <AppButton variant="outline" block>Solicitar novo link</AppButton>
+          <AppButton variant="outline" block>{{ $t('auth.reset.requestNew') }}</AppButton>
         </RouterLink>
         <RouterLink to="/login" class="block">
-          <AppButton variant="ghost" block>Voltar ao login</AppButton>
+          <AppButton variant="ghost" block>{{ $t('auth.backToLogin') }}</AppButton>
         </RouterLink>
       </div>
     </div>
@@ -139,16 +133,16 @@ async function onSubmit() {
           :to="{ name: 'forgot-password' }"
           class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
         >
-          Solicitar novo link
+          {{ $t('auth.reset.requestNew') }}
         </RouterLink>
       </p>
 
       <div class="space-y-2">
         <PasswordInput
           v-model="form.password"
-          label="Nova senha"
+          :label="$t('common.fields.newPassword')"
           autocomplete="new-password"
-          placeholder="Crie uma nova senha"
+          :placeholder="$t('auth.reset.newPlaceholder')"
           maxlength="256"
           :error="errors.password"
           :disabled="submitting"
@@ -161,9 +155,9 @@ async function onSubmit() {
 
       <PasswordInput
         v-model="form.confirmPassword"
-        label="Confirmar nova senha"
+        :label="$t('common.fields.confirmNewPassword')"
         autocomplete="new-password"
-        placeholder="Repita a nova senha"
+        :placeholder="$t('auth.reset.confirmPlaceholder')"
         maxlength="256"
         :error="errors.confirmPassword"
         :disabled="submitting"
@@ -173,7 +167,7 @@ async function onSubmit() {
       />
 
       <AppButton type="submit" size="lg" block class="mt-6" :loading="submitting">
-        {{ submitting ? 'Redefinindo…' : 'Redefinir senha' }}
+        {{ submitting ? $t('auth.reset.submitting') : $t('auth.reset.submit') }}
       </AppButton>
 
       <p class="text-sm text-text-secondary">
@@ -181,7 +175,7 @@ async function onSubmit() {
           :to="{ name: 'login' }"
           class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
         >
-          Voltar ao login
+          {{ $t('auth.backToLogin') }}
         </RouterLink>
       </p>
     </form>

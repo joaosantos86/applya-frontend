@@ -12,11 +12,16 @@
  * | POST /api/v1/auth/forgot-password     | 202 {message} (sempre genérico)            |
  * | POST /api/v1/auth/reset-password      | 200 {message}; body {token, new_password}  |
  * | GET  /api/v1/auth/csrf                | 200 {csrf_token} (usado pelo client)       |
+ * | PATCH /api/v1/auth/me                 | 200 {user}; e-mail novo exige senha atual  |
+ * | POST /api/v1/auth/change-password     | 200 {message}                              |
+ * | DELETE /api/v1/auth/me                | 204; body {password, confirmation}         |
  *
  * Erros seguem `{"error": {"code", "message", "request_id"}}` e devem ser
  * tratados por `code` (nunca pelo texto). Cookies de sessão são HTTP-only:
  * nada aqui é armazenado no localStorage — o client usa `credentials: 'include'`.
  */
+import { t } from '@/i18n'
+
 import { ApiError, apiRequest } from './client'
 
 /** Usuário autenticado retornado pela API. */
@@ -111,11 +116,7 @@ export async function forgotPassword(email: string): Promise<MessageResponse> {
     typeof result.message !== 'string' ||
     !result.message.trim()
   ) {
-    throw new ApiError(
-      202,
-      'unexpected_response',
-      'Resposta inesperada do servidor. Tente novamente.',
-    )
+    throw new ApiError(202, 'unexpected_response', t('common.apiErrors.unexpected_response'))
   }
   return { message: result.message }
 }
@@ -128,5 +129,40 @@ export function resetPassword(token: string, newPassword: string): Promise<Messa
   return apiRequest<MessageResponse>('/api/v1/auth/reset-password', {
     method: 'POST',
     body: { token, new_password: newPassword },
+  })
+}
+
+/**
+ * Atualiza o perfil. Trocar o e-mail exige `current_password`; o backend marca
+ * o novo e-mail como não verificado e envia a confirmação.
+ */
+export async function updateProfile(input: {
+  name?: string
+  email?: string
+  current_password?: string
+}): Promise<AuthUser> {
+  const { user } = await apiRequest<UserResponse>('/api/v1/auth/me', {
+    method: 'PATCH',
+    body: input,
+  })
+  return user
+}
+
+/** Troca a senha da conta logada. As outras sessões são encerradas pelo backend. */
+export function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>('/api/v1/auth/change-password', {
+    method: 'POST',
+    body: { current_password: currentPassword, new_password: newPassword },
+  })
+}
+
+/** Exclui a conta e todos os dados. `confirmation` é o e-mail digitado pelo usuário. */
+export function deleteAccount(password: string, confirmation: string): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/me', {
+    method: 'DELETE',
+    body: { password, confirmation },
   })
 }

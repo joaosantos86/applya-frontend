@@ -18,25 +18,25 @@ const importOpen = ref(false)
 <template>
   <SectionCard
     id="resume-section-projects"
-    title="Projetos"
-    description="Trabalhos que mostram como você resolve problemas."
+    :title="$t('editor.projects.title')"
+    :description="$t('editor.projects.description')"
     :badge="resume.projects.length"
   >
     <div class="space-y-4">
       <ProjectItemEditor v-for="item in resume.projects" :key="item.id" :project-id="item.id" />
 
       <p v-if="!resume.projects.length" class="text-sm text-text-secondary">
-        Nenhum projeto adicionado.
+        {{ $t('editor.projects.empty') }}
       </p>
 
       <div class="flex flex-wrap gap-2">
         <AppButton variant="outline" size="sm" @click="store.addProject()">
           <Plus class="size-4" aria-hidden="true" />
-          Adicionar projeto
+          {{ $t('editor.projects.add') }}
         </AppButton>
         <AppButton variant="outline" size="sm" @click="importOpen = true">
           <Import class="size-4" aria-hidden="true" />
-          Importar do GitHub
+          {{ $t('editor.projects.import') }}
         </AppButton>
       </div>
     </div>

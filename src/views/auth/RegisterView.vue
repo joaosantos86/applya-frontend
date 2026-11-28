@@ -13,6 +13,7 @@ import { register } from '@/lib/api/auth'
 import { ApiError, getUserFacingMessage, rateLimitMessage } from '@/lib/api/client'
 import { hasErrors, normalizeEmailInput, validateRegister } from '@/lib/validation'
 import type { RegisterFormErrors } from '@/lib/validation'
+import { t } from '@/i18n'
 
 const router = useRouter()
 
@@ -73,10 +74,7 @@ async function onSubmit() {
     } else if (error instanceof ApiError && error.code === 'rate_limited') {
       serverError.value = rateLimitMessage(error)
     } else {
-      serverError.value = getUserFacingMessage(
-        error,
-        'Não foi possível criar sua conta. Tente novamente.',
-      )
+      serverError.value = getUserFacingMessage(error, t('auth.register.error'))
     }
   } finally {
     submitting.value = false
@@ -85,37 +83,34 @@ async function onSubmit() {
 </script>
 
 <template>
-  <AuthLayout
-    title="Crie sua conta"
-    description="Um currículo-base para começar, versões para cada vaga depois"
-  >
+  <AuthLayout :title="$t('auth.register.title')" :description="$t('auth.register.description')">
     <form class="space-y-4" novalidate @submit.prevent="onSubmit">
       <FormAlert v-if="serverError" variant="error" :message="serverError" />
 
       <div v-if="emailTaken" class="space-y-3">
-        <FormAlert variant="error" message="Este e-mail já está cadastrado." />
+        <FormAlert variant="error" :message="$t('auth.register.emailTaken')" />
         <p class="text-sm text-text-secondary">
           <RouterLink
             :to="{ name: 'login' }"
             class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
           >
-            Entrar
+            {{ $t('auth.register.signIn') }}
           </RouterLink>
-          ou
+          {{ $t('auth.register.or') }}
           <RouterLink
             :to="{ name: 'forgot-password' }"
             class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
           >
-            recuperar a senha
+            {{ $t('auth.register.recoverPassword') }}
           </RouterLink>
         </p>
       </div>
 
       <AppInput
         v-model="form.name"
-        label="Nome completo"
+        :label="$t('common.fields.fullName')"
         autocomplete="name"
-        placeholder="Seu nome"
+        :placeholder="$t('auth.register.namePlaceholder')"
         maxlength="100"
         :error="errors.name"
         :disabled="submitting"
@@ -130,10 +125,10 @@ async function onSubmit() {
 
       <AppInput
         v-model="form.email"
-        label="E-mail"
+        :label="$t('common.fields.email')"
         type="email"
         autocomplete="email"
-        placeholder="voce@exemplo.com"
+        :placeholder="$t('auth.register.emailPlaceholder')"
         maxlength="254"
         :error="errors.email"
         :disabled="submitting"
@@ -149,9 +144,9 @@ async function onSubmit() {
       <div class="space-y-2">
         <PasswordInput
           v-model="form.password"
-          label="Senha"
+          :label="$t('common.fields.password')"
           autocomplete="new-password"
-          placeholder="Crie uma senha"
+          :placeholder="$t('auth.register.passwordPlaceholder')"
           maxlength="256"
           :error="errors.password"
           :disabled="submitting"
@@ -168,9 +163,9 @@ async function onSubmit() {
 
       <PasswordInput
         v-model="form.confirmPassword"
-        label="Confirmar senha"
+        :label="$t('common.fields.confirmPassword')"
         autocomplete="new-password"
-        placeholder="Repita a senha"
+        :placeholder="$t('auth.register.confirmPlaceholder')"
         maxlength="256"
         :error="errors.confirmPassword"
         :disabled="submitting"
@@ -184,17 +179,17 @@ async function onSubmit() {
       </PasswordInput>
 
       <AppButton type="submit" size="lg" block class="mt-6" :loading="submitting">
-        {{ submitting ? 'Criando conta…' : 'Criar conta' }}
+        {{ submitting ? $t('auth.register.submitting') : $t('auth.register.submit') }}
       </AppButton>
     </form>
 
     <template #footer>
-      Já tem uma conta?
+      {{ $t('auth.register.hasAccount') }}
       <RouterLink
         :to="{ name: 'login' }"
         class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
       >
-        Entrar
+        {{ $t('auth.register.signIn') }}
       </RouterLink>
     </template>
   </AuthLayout>

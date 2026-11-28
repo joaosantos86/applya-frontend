@@ -29,7 +29,7 @@ const emit = defineEmits<{ remove: [] }>()
         type="button"
         class="rounded-md p-1.5 text-text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         :aria-label="removeLabel"
-        title="Remover"
+        :title="$t('editor.remove')"
         @click="emit('remove')"
       >
         <Trash2 class="size-4" aria-hidden="true" />

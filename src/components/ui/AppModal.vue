@@ -14,7 +14,7 @@ const props = withDefaults(
   }>(),
   {
     description: undefined,
-    closeLabel: 'Fechar',
+    closeLabel: undefined,
     size: 'md',
   },
 )
@@ -119,7 +119,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="-mt-1 -mr-1 rounded-md p-1.5 text-text-muted transition-colors hover:bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            :aria-label="closeLabel"
+            :aria-label="closeLabel ?? $t('common.close')"
             @click="emit('close')"
           >
             <X class="size-4" aria-hidden="true" />

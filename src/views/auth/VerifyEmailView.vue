@@ -9,6 +9,7 @@ import FormAlert from '@/components/ui/FormAlert.vue'
 import { verifyEmail } from '@/lib/api/auth'
 import { ApiError, getUserFacingMessage, rateLimitMessage } from '@/lib/api/client'
 import { isValidEmail, normalizeEmailInput } from '@/lib/validation'
+import { t } from '@/i18n'
 
 type Status = 'idle' | 'confirming' | 'success' | 'error'
 
@@ -64,44 +65,34 @@ async function onConfirm() {
     if (error instanceof ApiError) {
       errorCode.value = error.code
       if (error.code === 'expired_token') {
-        errorMessage.value =
-          'Este link de confirmação expirou. Solicite um novo e-mail de confirmação.'
+        errorMessage.value = t('auth.verify.expired')
       } else if (error.code === 'token_used') {
-        errorMessage.value = 'Este e-mail já foi confirmado. Você pode entrar na sua conta.'
+        errorMessage.value = t('auth.verify.used')
       } else if (error.code === 'invalid_token') {
-        errorMessage.value = 'Este link de confirmação é inválido.'
+        errorMessage.value = t('auth.verify.invalid')
       } else if (error.code === 'rate_limited') {
         errorMessage.value = rateLimitMessage(error)
       } else {
-        errorMessage.value = getUserFacingMessage(
-          error,
-          'Não foi possível confirmar seu e-mail. Tente novamente.',
-        )
+        errorMessage.value = getUserFacingMessage(error, t('auth.verify.error'))
       }
     } else {
-      errorMessage.value = getUserFacingMessage(
-        error,
-        'Não foi possível confirmar seu e-mail. Tente novamente.',
-      )
+      errorMessage.value = getUserFacingMessage(error, t('auth.verify.error'))
     }
   }
 }
 </script>
 
 <template>
-  <AuthLayout
-    title="Confirme seu e-mail"
-    description="Confirme seu endereço de e-mail para ativar sua conta"
-  >
+  <AuthLayout :title="$t('auth.verify.title')" :description="$t('auth.verify.description')">
     <!-- Confirmação concluída (precede os demais estados: após remover o
          token da URL, a view continua exibindo o sucesso) -->
     <div v-if="status === 'success'" class="space-y-5">
       <CircleCheck class="size-8 text-success" aria-hidden="true" />
       <p class="text-sm text-text-secondary">
-        E-mail confirmado com sucesso. Sua conta está ativa e pronta para usar.
+        {{ $t('auth.verify.success') }}
       </p>
       <RouterLink to="/login" class="block">
-        <AppButton block>Ir para o login</AppButton>
+        <AppButton block>{{ $t('auth.goToLogin') }}</AppButton>
       </RouterLink>
     </div>
 
@@ -109,14 +100,14 @@ async function onConfirm() {
     <div v-else-if="!token" class="space-y-5">
       <TriangleAlert class="size-8 text-error" aria-hidden="true" />
       <p class="text-sm text-text-secondary">
-        Link de confirmação inválido. Solicite um novo e-mail de confirmação ou entre na sua conta.
+        {{ $t('auth.verify.missingToken') }}
       </p>
       <div class="space-y-3">
         <RouterLink :to="resendLocation" class="block">
-          <AppButton variant="outline" block>Solicitar novo e-mail</AppButton>
+          <AppButton variant="outline" block>{{ $t('auth.verify.requestNew') }}</AppButton>
         </RouterLink>
         <RouterLink to="/login" class="block">
-          <AppButton variant="ghost" block>Voltar ao login</AppButton>
+          <AppButton variant="ghost" block>{{ $t('auth.backToLogin') }}</AppButton>
         </RouterLink>
       </div>
     </div>
@@ -127,22 +118,21 @@ async function onConfirm() {
         class="size-8 animate-spin text-primary motion-reduce:animate-none"
         aria-hidden="true"
       />
-      <p class="text-sm text-text-secondary">Confirmando seu e-mail…</p>
+      <p class="text-sm text-text-secondary">{{ $t('auth.verify.confirming') }}</p>
     </div>
 
     <!-- Erro -->
     <div v-else-if="status === 'error'" class="space-y-5">
-      <FormAlert
-        variant="error"
-        :message="errorMessage ?? 'Não foi possível confirmar seu e-mail.'"
-      />
+      <FormAlert variant="error" :message="errorMessage ?? $t('auth.verify.error')" />
       <div class="flex flex-col gap-3">
-        <AppButton v-if="errorCode === null" block @click="onConfirm">Tentar novamente</AppButton>
+        <AppButton v-if="errorCode === null" block @click="onConfirm">{{
+          $t('common.tryAgain')
+        }}</AppButton>
         <RouterLink v-if="errorCode === 'token_used'" to="/login" class="block">
-          <AppButton block>Ir para o login</AppButton>
+          <AppButton block>{{ $t('auth.goToLogin') }}</AppButton>
         </RouterLink>
         <RouterLink v-else :to="resendLocation" class="block">
-          <AppButton variant="outline" block>Solicitar novo e-mail de confirmação</AppButton>
+          <AppButton variant="outline" block>{{ $t('auth.verify.requestNewFull') }}</AppButton>
         </RouterLink>
       </div>
     </div>
@@ -150,17 +140,17 @@ async function onConfirm() {
     <!-- Ação explícita para consumir o token -->
     <div v-else class="space-y-5">
       <p class="text-sm text-text-secondary">
-        Clique no botão abaixo para confirmar seu endereço de e-mail e ativar sua conta.
+        {{ $t('auth.verify.instruction') }}
       </p>
       <AppButton block size="lg" :loading="confirming" @click="onConfirm">
-        {{ confirming ? 'Confirmando…' : 'Confirmar meu e-mail' }}
+        {{ confirming ? $t('auth.verify.confirmingButton') : $t('auth.verify.confirmButton') }}
       </AppButton>
       <p class="text-sm text-text-secondary">
         <RouterLink
           :to="{ name: 'login' }"
           class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
         >
-          Voltar ao login
+          {{ $t('auth.backToLogin') }}
         </RouterLink>
       </p>
     </div>

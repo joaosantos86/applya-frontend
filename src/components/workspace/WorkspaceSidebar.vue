@@ -20,15 +20,18 @@ import { getInitials, formatUpdatedAt } from '@/lib/resume/format'
 import type { Resume, ResumeSummary } from '@/lib/resume/types'
 import { useResumesStore } from '@/stores/resumes'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { useToast } from '@/composables/useToast'
 import VersionNameDialog from './VersionNameDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import { t } from '@/i18n'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const store = useResumesStore()
 const auth = useAuthStore()
+const settingsStore = useSettingsStore()
 const router = useRouter()
 const { notify } = useToast()
 
@@ -57,7 +60,7 @@ async function onCreateSubmit(name: string) {
 
   if (result.ok) {
     createOpen.value = false
-    notify(`Versão “${result.value.name}” criada a partir do currículo-base.`)
+    notify(t('workspace.sidebar.versionCreated', { name: result.value.name }))
   } else {
     notify(result.error, 'error')
   }
@@ -72,7 +75,7 @@ async function onRenameSubmit(name: string) {
 
   if (result.ok) {
     editingVersion.value = null
-    notify(`Versão renomeada para “${name.trim()}”.`)
+    notify(t('workspace.sidebar.versionRenamed', { name: name.trim() }))
   } else {
     notify(result.error, 'error')
   }
@@ -84,12 +87,12 @@ async function onDeleteConfirm() {
   deletingVersion.value = null
 
   const result = await store.deleteVersion(target.id)
-  if (result.ok) notify(`Versão “${target.name}” excluída.`, 'info')
+  if (result.ok) notify(t('workspace.sidebar.versionDeleted', { name: target.name }), 'info')
   else notify(result.error, 'error')
 }
 
 function openSettings() {
-  notify('Configurações estarão disponíveis em breve.', 'info')
+  void router.push({ name: 'settings' })
 }
 
 function requestLogout() {
@@ -102,6 +105,7 @@ async function onLogout() {
   if (auth.loading) return
   await auth.logout()
   store.reset()
+  settingsStore.reset()
   await router.push({ name: 'login' })
 }
 </script>
@@ -112,7 +116,7 @@ async function onLogout() {
     :class="
       open ? 'translate-x-0 shadow-lg lg:shadow-none' : 'invisible -translate-x-full lg:visible'
     "
-    aria-label="Barra lateral do workspace"
+    :aria-label="$t('workspace.sidebar.aria')"
   >
     <header class="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
       <AppWordmark />
@@ -120,14 +124,17 @@ async function onLogout() {
       <button
         type="button"
         class="rounded-md p-1.5 text-text-muted transition-colors hover:bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
-        aria-label="Fechar menu"
+        :aria-label="$t('workspace.sidebar.closeMenu')"
         @click="emit('close')"
       >
         <X class="size-4" aria-hidden="true" />
       </button>
     </header>
 
-    <nav class="flex-1 overflow-y-auto px-2 pt-2 pb-4" aria-label="Currículos">
+    <nav
+      class="flex-1 overflow-y-auto px-2 pt-2 pb-4"
+      :aria-label="$t('workspace.sidebar.navAria')"
+    >
       <button
         type="button"
         class="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
@@ -137,7 +144,7 @@ async function onLogout() {
             : 'text-text-secondary hover:bg-subtle hover:text-text-primary'
         "
         :aria-current="store.isBaseSelected ? 'true' : undefined"
-        :title="`Atualizado ${formatUpdatedAt(baseResume.updatedAt)}`"
+        :title="$t('workspace.updated', { when: formatUpdatedAt(baseResume.updatedAt) })"
         @click="selectResume(baseResume.id)"
       >
         <FileText class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -146,8 +153,13 @@ async function onLogout() {
       </button>
 
       <div class="mt-6 mb-1 flex h-6 items-center justify-between px-2">
-        <p class="text-xs font-medium text-text-muted">Versões</p>
-        <span class="text-xs text-text-muted tabular-nums" aria-label="Total de versões">
+        <p class="text-xs font-medium text-text-muted">
+          {{ $t('workspace.sidebar.versionsHeading') }}
+        </p>
+        <span
+          class="text-xs text-text-muted tabular-nums"
+          :aria-label="$t('workspace.sidebar.versionsTotal')"
+        >
           {{ store.versionCount }}
         </span>
       </div>
@@ -163,7 +175,7 @@ async function onLogout() {
                 : 'text-text-secondary hover:bg-subtle hover:text-text-primary'
             "
             :aria-current="store.selectedId === version.id ? 'true' : undefined"
-            :title="`Atualizado ${formatUpdatedAt(version.updatedAt)}`"
+            :title="$t('workspace.updated', { when: formatUpdatedAt(version.updatedAt) })"
             @click="selectResume(version.id)"
           >
             <LoaderCircle
@@ -183,8 +195,8 @@ async function onLogout() {
             <button
               type="button"
               class="rounded p-1.5 text-text-muted transition-colors hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
-              :aria-label="`Renomear versão ${version.name}`"
-              title="Renomear"
+              :aria-label="$t('workspace.sidebar.renameAria', { name: version.name })"
+              :title="$t('workspace.sidebar.rename')"
               @click="editingVersion = version"
             >
               <Pencil class="size-3.5" aria-hidden="true" />
@@ -192,8 +204,8 @@ async function onLogout() {
             <button
               type="button"
               class="rounded p-1.5 text-text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
-              :aria-label="`Excluir versão ${version.name}`"
-              title="Excluir"
+              :aria-label="$t('workspace.sidebar.deleteAria', { name: version.name })"
+              :title="$t('workspace.sidebar.delete')"
               @click="deletingVersion = version"
             >
               <Trash2 class="size-3.5" aria-hidden="true" />
@@ -203,7 +215,7 @@ async function onLogout() {
       </ul>
 
       <p v-else class="px-2 py-2 text-xs leading-relaxed text-text-muted">
-        Nenhuma versão ainda. Crie a primeira a partir do currículo-base.
+        {{ $t('workspace.sidebar.noVersions') }}
       </p>
 
       <button
@@ -212,7 +224,7 @@ async function onLogout() {
         @click="createOpen = true"
       >
         <Plus class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
-        Nova versão
+        {{ $t('workspace.sidebar.newVersion') }}
       </button>
     </nav>
 
@@ -223,8 +235,7 @@ async function onLogout() {
         @click="openSettings"
       >
         <Settings class="size-4 text-text-muted" aria-hidden="true" />
-        <span class="flex-1 text-left">Configurações</span>
-        <span class="text-xs text-text-muted">Em breve</span>
+        <span class="flex-1 text-left">{{ $t('workspace.sidebar.settings') }}</span>
       </button>
 
       <div class="flex items-center gap-2 rounded-md px-2 py-1.5">
@@ -246,8 +257,8 @@ async function onLogout() {
           type="button"
           class="rounded-md p-1.5 text-text-muted transition-colors hover:bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="auth.loading"
-          aria-label="Sair da conta"
-          title="Sair da conta"
+          :aria-label="$t('workspace.sidebar.signOut')"
+          :title="$t('workspace.sidebar.signOut')"
           @click="requestLogout"
         >
           <LogOut class="size-4" aria-hidden="true" />
@@ -274,18 +285,20 @@ async function onLogout() {
 
     <ConfirmDialog
       :open="deletingVersion !== null"
-      title="Excluir versão"
-      :description="`A versão “${deletingVersion?.name ?? ''}” será excluída da sua conta. O currículo-base e as demais versões não serão alterados.`"
-      confirm-label="Excluir versão"
+      :title="$t('workspace.sidebar.deleteDialog.title')"
+      :description="
+        $t('workspace.sidebar.deleteDialog.description', { name: deletingVersion?.name ?? '' })
+      "
+      :confirm-label="$t('workspace.sidebar.deleteDialog.confirm')"
       @close="deletingVersion = null"
       @confirm="onDeleteConfirm"
     />
 
     <ConfirmDialog
       :open="confirmLogout"
-      title="Sair sem salvar"
-      description="Há alterações não salvas nos seus currículos. Se sair agora, elas serão perdidas."
-      confirm-label="Sair sem salvar"
+      :title="$t('workspace.sidebar.logoutDialog.title')"
+      :description="$t('workspace.sidebar.logoutDialog.description')"
+      :confirm-label="$t('workspace.sidebar.logoutDialog.confirm')"
       @close="confirmLogout = false"
       @confirm="onLogout"
     />

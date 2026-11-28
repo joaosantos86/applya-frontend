@@ -4,7 +4,7 @@
  * no topo e "Anterior"/"Próximo" no rodapé. A etapa atual é mantida ao trocar
  * de currículo (o componente não é recriado).
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
 
@@ -17,24 +17,31 @@ import ProjectsSection from './editor/ProjectsSection.vue'
 import SkillsSection from './editor/SkillsSection.vue'
 import SummarySection from './editor/SummarySection.vue'
 import { useResumesStore } from '@/stores/resumes'
+import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 
 interface EditorStep {
   id: string
-  label: string
   component: Component
 }
 
+/** Rótulo da etapa no idioma atual. */
+function stepLabel(step: EditorStep): string {
+  return t(`editor.steps.${step.id}`)
+}
+
 const steps: EditorStep[] = [
-  { id: 'personal', label: 'Dados pessoais', component: PersonalSection },
-  { id: 'summary', label: 'Resumo', component: SummarySection },
-  { id: 'experience', label: 'Experiências', component: ExperienceSection },
-  { id: 'education', label: 'Formação', component: EducationSection },
-  { id: 'skills', label: 'Habilidades', component: SkillsSection },
-  { id: 'projects', label: 'Projetos', component: ProjectsSection },
-  { id: 'languages', label: 'Idiomas', component: LanguagesSection },
+  { id: 'personal', component: PersonalSection },
+  { id: 'summary', component: SummarySection },
+  { id: 'experience', component: ExperienceSection },
+  { id: 'education', component: EducationSection },
+  { id: 'skills', component: SkillsSection },
+  { id: 'projects', component: ProjectsSection },
+  { id: 'languages', component: LanguagesSection },
 ]
 
 const store = useResumesStore()
+const settings = useSettingsStore()
 const root = ref<HTMLElement | null>(null)
 
 /** Etapas com conteúdo, marcadas com ✓ na navegação (indicador de progresso). */
@@ -53,13 +60,34 @@ const filled = computed<Record<string, boolean>>(() => {
 })
 const currentIndex = ref(0)
 
+/** Posição da etapa salva nas preferências (ou -1 se não houver/for inválida). */
+function savedStepIndex(): number {
+  return steps.findIndex((step) => step.id === settings.editor.last_step)
+}
+
+// Abre na última etapa usada, se a preferência estiver ligada. As preferências
+// podem chegar depois da primeira renderização, então só aplica até o usuário
+// navegar por conta própria.
+let userNavigated = false
+function restoreStep(): void {
+  if (userNavigated || !settings.editor.open_last_step) return
+  const index = savedStepIndex()
+  if (index !== -1) currentIndex.value = index
+}
+restoreStep()
+watch(() => [settings.editor.open_last_step, settings.editor.last_step], restoreStep)
+
 const current = computed(() => steps[currentIndex.value] ?? steps[0]!)
 const previous = computed(() => steps[currentIndex.value - 1])
 const next = computed(() => steps[currentIndex.value + 1])
 
 function goTo(index: number): void {
   if (index < 0 || index >= steps.length || index === currentIndex.value) return
+  userNavigated = true
   currentIndex.value = index
+  if (settings.editor.open_last_step) {
+    void settings.update({ editor: { last_step: steps[index]!.id } })
+  }
   // Volta ao topo do painel do editor ao trocar de etapa.
   // Rola só o painel (não scrollIntoView, que também rolava o layout externo
   // e escondia o cabeçalho no mobile).
@@ -74,7 +102,7 @@ function goTo(index: number): void {
          número; o nome continua no tooltip e para leitores de tela. -->
     <nav
       class="@container sticky top-0 z-10 border-b border-border bg-surface/95 px-4 backdrop-blur-sm sm:px-8"
-      aria-label="Etapas do currículo"
+      :aria-label="$t('editor.navAria')"
     >
       <ol class="mx-auto flex w-fit max-w-full gap-4 overflow-x-auto [scrollbar-width:none]">
         <li v-for="(step, index) in steps" :key="step.id" class="shrink-0">
@@ -87,7 +115,7 @@ function goTo(index: number): void {
                 : 'border-transparent text-text-muted hover:text-text-primary'
             "
             :aria-current="index === currentIndex ? 'step' : undefined"
-            :title="step.label"
+            :title="stepLabel(step)"
             @click="goTo(index)"
           >
             <span
@@ -105,9 +133,9 @@ function goTo(index: number): void {
               <template v-else>{{ index + 1 }}</template>
             </span>
             <span :class="index === currentIndex ? '' : 'sr-only @min-[50rem]:not-sr-only'">
-              {{ step.label }}
+              {{ stepLabel(step) }}
             </span>
-            <span v-if="filled[step.id]" class="sr-only">(preenchida)</span>
+            <span v-if="filled[step.id]" class="sr-only">{{ $t('editor.filledSr') }}</span>
           </button>
         </li>
       </ol>
@@ -119,16 +147,16 @@ function goTo(index: number): void {
       <footer class="flex items-center justify-between gap-3 border-t border-border pt-6">
         <AppButton v-if="previous" variant="ghost" size="sm" @click="goTo(currentIndex - 1)">
           <ChevronLeft class="size-4" aria-hidden="true" />
-          {{ previous.label }}
+          {{ stepLabel(previous) }}
         </AppButton>
         <span v-else />
 
         <p class="text-xs text-text-muted tabular-nums">
-          Etapa {{ currentIndex + 1 }} de {{ steps.length }}
+          {{ $t('editor.stepOf', { current: currentIndex + 1, total: steps.length }) }}
         </p>
 
         <AppButton v-if="next" variant="outline" size="sm" @click="goTo(currentIndex + 1)">
-          {{ next.label }}
+          {{ stepLabel(next) }}
           <ChevronRight class="size-4" aria-hidden="true" />
         </AppButton>
         <span v-else />

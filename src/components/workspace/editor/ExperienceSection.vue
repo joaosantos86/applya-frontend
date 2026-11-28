@@ -16,35 +16,51 @@ const { selectedResume: resume } = storeToRefs(store)
 <template>
   <SectionCard
     id="resume-section-experience"
-    title="Experiências profissionais"
-    description="Da mais recente para a mais antiga."
+    :title="$t('editor.experience.title')"
+    :description="$t('editor.experience.description')"
     :badge="resume.experiences.length"
   >
     <div class="space-y-4">
       <EditorItemCard
         v-for="experience in resume.experiences"
         :key="experience.id"
-        :title="experience.company || 'Nova experiência'"
-        :subtitle="experience.role || 'Cargo não informado'"
-        :remove-label="`Remover experiência em ${experience.company || 'nova experiência'}`"
+        :title="experience.company || $t('editor.experience.newItem')"
+        :subtitle="experience.role || $t('editor.experience.noRole')"
+        :remove-label="
+          $t('editor.experience.removeAria', {
+            name: experience.company || $t('editor.experience.removeNew'),
+          })
+        "
         @remove="store.removeExperience(experience.id)"
       >
         <div class="grid gap-4 sm:grid-cols-2">
-          <AppInput v-model="experience.company" label="Empresa" placeholder="Nome da empresa" />
-          <AppInput v-model="experience.role" label="Cargo" placeholder="Seu cargo" />
+          <AppInput
+            v-model="experience.company"
+            :label="$t('editor.experience.company')"
+            :placeholder="$t('editor.experience.companyPlaceholder')"
+          />
+          <AppInput
+            v-model="experience.role"
+            :label="$t('editor.experience.role')"
+            :placeholder="$t('editor.experience.rolePlaceholder')"
+          />
           <div class="sm:col-span-2">
             <AppInput
               v-model="experience.location"
-              label="Localização"
-              placeholder="São Paulo, SP ou Remoto"
+              :label="$t('editor.experience.location')"
+              :placeholder="$t('editor.experience.locationPlaceholder')"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-4 sm:col-span-2">
-            <AppInput v-model="experience.startDate" label="Início" type="month" />
+            <AppInput
+              v-model="experience.startDate"
+              :label="$t('editor.experience.start')"
+              type="month"
+            />
             <AppInput
               v-model="experience.endDate"
-              label="Término"
+              :label="$t('editor.experience.end')"
               type="month"
               :disabled="experience.current"
             />
@@ -56,28 +72,28 @@ const { selectedResume: resume } = storeToRefs(store)
               type="checkbox"
               class="size-4 rounded border-border accent-primary"
             />
-            Trabalho atual
+            {{ $t('editor.experience.current') }}
           </label>
         </div>
 
         <div class="mt-4">
           <AppTextarea
             v-model="experience.description"
-            label="Descrição"
+            :label="$t('editor.experience.description2')"
             :rows="4"
-            placeholder="Uma conquista por linha."
-            hint="Cada linha vira um item na pré-visualização."
+            :placeholder="$t('editor.experience.descriptionPlaceholder')"
+            :hint="$t('editor.experience.descriptionHint')"
           />
         </div>
       </EditorItemCard>
 
       <p v-if="!resume.experiences.length" class="text-sm text-text-secondary">
-        Nenhuma experiência adicionada. Comece pela mais recente.
+        {{ $t('editor.experience.empty') }}
       </p>
 
       <AppButton variant="outline" size="sm" @click="store.addExperience()">
         <Plus class="size-4" aria-hidden="true" />
-        Adicionar experiência
+        {{ $t('editor.experience.add') }}
       </AppButton>
     </div>
   </SectionCard>

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { CircleCheck, CircleDot, LoaderCircle, TriangleAlert } from '@lucide/vue'
 
+import { currentLocale, t } from '@/i18n'
 import type { SaveStatus } from '@/stores/resumes'
 
 const props = defineProps<{
@@ -9,23 +10,15 @@ const props = defineProps<{
   lastSavedAt: string | null
 }>()
 
-const LABELS: Record<SaveStatus, string> = {
-  clean: 'Sem alterações',
-  saved: 'Currículo salvo',
-  dirty: 'Alterações não salvas',
-  saving: 'Salvando…',
-  error: 'Falha ao salvar',
-  conflict: 'Conflito de edição',
-}
-
-const label = computed(() => LABELS[props.status])
+const label = computed(() => t(`workspace.saveStatus.${props.status}`))
 
 const title = computed(() => {
   if (props.status !== 'saved' || !props.lastSavedAt) return label.value
-  const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(
-    new Date(props.lastSavedAt),
-  )
-  return `Salvo no servidor às ${time}`
+  const time = new Intl.DateTimeFormat(currentLocale(), {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(props.lastSavedAt))
+  return t('workspace.saveStatus.savedAt', { time })
 })
 </script>
 

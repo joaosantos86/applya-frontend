@@ -12,14 +12,21 @@ import ResumePreview from '@/components/workspace/ResumePreview.vue'
 import SaveStatus from '@/components/workspace/SaveStatus.vue'
 import WorkspaceSidebar from '@/components/workspace/WorkspaceSidebar.vue'
 import { useToast } from '@/composables/useToast'
-import { saveBlob, slugify } from '@/lib/download'
+import { useAutoSave } from '@/composables/useAutoSave'
+import { saveBlob } from '@/lib/download'
+import { buildPdfFilename } from '@/lib/resume/pdfFilename'
 import { formatUpdatedAt } from '@/lib/resume/format'
 import { useResumesStore } from '@/stores/resumes'
+import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 
 const store = useResumesStore()
 const { selectedResume, saveStatus, saveError, lastSavedAt, loadStatus, loadError } =
   storeToRefs(store)
+const settings = useSettingsStore()
 const { notify } = useToast()
+
+useAutoSave()
 
 const sidebarOpen = ref(false)
 const mobilePreview = ref(false)
@@ -47,18 +54,20 @@ async function exportPdf(): Promise<void> {
     return
   }
   const resume = selectedResume.value
-  const name = slugify(
-    [resume.personal.fullName, resume.kind === 'version' ? resume.name : '']
-      .filter(Boolean)
-      .join(' '),
+  saveBlob(
+    result.value,
+    buildPdfFilename({
+      pattern: settings.resumeDefaults.pdf_filename_pattern,
+      name: resume.personal.fullName,
+      version: resume.kind === 'version' ? resume.name : '',
+    }),
   )
-  saveBlob(result.value, `curriculo${name ? `-${name}` : ''}.pdf`)
 }
 
 async function reload(): Promise<void> {
   confirmReload.value = false
   const result = await store.reloadSelected()
-  if (result.ok) notify('Currículo recarregado com a versão mais recente.', 'info')
+  if (result.ok) notify(t('workspace.reloaded'), 'info')
   else notify(result.error, 'error')
 }
 
@@ -76,14 +85,16 @@ function onKeydown(event: KeyboardEvent): void {
 
 /** Avisa antes de fechar/recarregar a aba com alterações não salvas. */
 function onBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!store.hasUnsavedChanges) return
+  if (!settings.editor.warn_unsaved_changes || !store.hasUnsavedChanges) return
   event.preventDefault()
 }
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
-  void store.load()
+  // Mantém rascunhos ao voltar das Configurações; só carrega se ainda não há dados.
+  if (store.loadStatus === 'idle' || store.loadStatus === 'error') void store.load()
+  void settings.load()
 })
 
 onBeforeUnmount(() => {
@@ -98,16 +109,13 @@ onBeforeUnmount(() => {
     class="flex h-dvh items-center justify-center bg-background px-6"
   >
     <div v-if="loadStatus === 'error'" class="w-full max-w-sm space-y-3">
-      <FormAlert
-        variant="error"
-        :message="loadError ?? 'Não foi possível carregar seus currículos.'"
-      />
+      <FormAlert variant="error" :message="loadError ?? $t('workspace.loadError')" />
       <AppButton variant="outline" @click="store.load()">
         <RefreshCcw class="size-4" aria-hidden="true" />
-        Tentar novamente
+        {{ $t('common.tryAgain') }}
       </AppButton>
     </div>
-    <p v-else role="status" class="text-sm text-text-secondary">Carregando seus currículos…</p>
+    <p v-else role="status" class="text-sm text-text-secondary">{{ $t('workspace.loading') }}</p>
   </div>
 
   <div v-else class="flex h-dvh overflow-hidden bg-background">
@@ -125,7 +133,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="rounded-md p-1.5 text-text-muted transition-colors hover:bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
-          aria-label="Abrir menu"
+          :aria-label="$t('workspace.openMenu')"
           @click="sidebarOpen = true"
         >
           <Menu class="size-5" aria-hidden="true" />
@@ -133,7 +141,7 @@ onBeforeUnmount(() => {
 
         <div class="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
           <template v-if="!isBase">
-            <span class="hidden text-text-muted sm:inline">Versões</span>
+            <span class="hidden text-text-muted sm:inline">{{ $t('workspace.versions') }}</span>
             <ChevronRight
               class="hidden size-3.5 shrink-0 text-text-muted sm:block"
               aria-hidden="true"
@@ -141,7 +149,7 @@ onBeforeUnmount(() => {
           </template>
           <h1 class="truncate font-medium text-text-primary">{{ selectedResume.name }}</h1>
           <span class="hidden shrink-0 text-xs text-text-muted md:inline">
-            · Atualizado {{ formatUpdatedAt(selectedResume.updatedAt) }}
+            · {{ $t('workspace.updated', { when: formatUpdatedAt(selectedResume.updatedAt) }) }}
           </span>
         </div>
 
@@ -155,10 +163,10 @@ onBeforeUnmount(() => {
             :variant="canSave || saveStatus === 'saving' ? 'primary' : 'outline'"
             :disabled="!canSave"
             :loading="saveStatus === 'saving'"
-            title="Salvar (Ctrl+S)"
+            :title="$t('workspace.saveShortcut')"
             @click="save"
           >
-            {{ saveStatus === 'saving' ? 'Salvando…' : 'Salvar' }}
+            {{ saveStatus === 'saving' ? $t('workspace.saving') : $t('workspace.save') }}
           </AppButton>
 
           <AppButton
@@ -169,19 +177,19 @@ onBeforeUnmount(() => {
           >
             <PencilLine v-if="mobilePreview" class="size-4" aria-hidden="true" />
             <Eye v-else class="size-4" aria-hidden="true" />
-            {{ mobilePreview ? 'Editar' : 'Prévia' }}
+            {{ mobilePreview ? $t('workspace.editToggle') : $t('workspace.previewToggle') }}
           </AppButton>
 
           <AppButton
             size="sm"
             variant="outline"
             :loading="exporting"
-            title="Baixar o currículo em PDF, como está no editor"
+            :title="$t('workspace.exportTitle')"
             @click="exportPdf"
           >
             <Download v-if="!exporting" class="size-4" aria-hidden="true" />
-            <span class="hidden lg:inline">Exportar PDF</span>
-            <span class="sr-only lg:hidden">Exportar PDF</span>
+            <span class="hidden lg:inline">{{ $t('workspace.exportPdf') }}</span>
+            <span class="sr-only lg:hidden">{{ $t('workspace.exportPdf') }}</span>
           </AppButton>
         </div>
       </header>
@@ -199,7 +207,7 @@ onBeforeUnmount(() => {
           @click="confirmReload = true"
         >
           <RefreshCcw class="size-4" aria-hidden="true" />
-          Recarregar
+          {{ $t('workspace.reload') }}
         </AppButton>
       </div>
 
@@ -207,7 +215,7 @@ onBeforeUnmount(() => {
         <section
           class="min-h-0 flex-1 overflow-y-auto"
           :class="mobilePreview ? 'hidden xl:block' : 'block'"
-          aria-label="Editor do currículo"
+          :aria-label="$t('workspace.editorLabel')"
         >
           <ResumeEditor />
         </section>
@@ -215,15 +223,20 @@ onBeforeUnmount(() => {
         <aside
           class="min-h-0 flex-1 flex-col overflow-hidden border-border bg-subtle xl:flex xl:w-[46%] xl:flex-none xl:border-l"
           :class="mobilePreview ? 'flex' : 'hidden xl:flex'"
-          aria-label="Painel de pré-visualização"
+          :aria-label="$t('workspace.previewPanel')"
         >
           <div class="flex h-10 shrink-0 items-center justify-between gap-2 px-4 sm:px-6">
-            <p class="text-xs font-medium text-text-secondary">Pré-visualização</p>
-            <span class="text-xs text-text-muted">A4</span>
+            <p class="text-xs font-medium text-text-secondary">
+              {{ $t('workspace.previewHeading') }}
+            </p>
+            <span class="text-xs text-text-muted">{{ settings.resumeDefaults.paper_size }}</span>
           </div>
 
           <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-8 sm:px-8">
-            <ResumePreview :resume="selectedResume" />
+            <ResumePreview
+              :resume="selectedResume"
+              :paper-size="settings.resumeDefaults.paper_size"
+            />
           </div>
         </aside>
       </div>
@@ -231,9 +244,9 @@ onBeforeUnmount(() => {
 
     <ConfirmDialog
       :open="confirmReload"
-      title="Recarregar currículo"
-      description="As alterações não salvas deste currículo serão descartadas e substituídas pela versão mais recente do servidor."
-      confirm-label="Descartar e recarregar"
+      :title="$t('workspace.reloadDialog.title')"
+      :description="$t('workspace.reloadDialog.description')"
+      :confirm-label="$t('workspace.reloadDialog.confirm')"
       @close="confirmReload = false"
       @confirm="reload"
     />

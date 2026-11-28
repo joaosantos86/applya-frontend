@@ -58,60 +58,64 @@ const githubUser = computed({
 <template>
   <SectionCard
     id="resume-section-personal"
-    title="Dados pessoais"
-    description="Como você quer ser apresentado no currículo."
+    :title="$t('editor.personal.title')"
+    :description="$t('editor.personal.description')"
   >
     <div class="grid gap-4 sm:grid-cols-2">
       <AppInput
         v-model="resume.personal.fullName"
-        label="Nome completo"
+        :label="$t('editor.personal.fullName')"
         autocomplete="name"
-        placeholder="Seu nome"
+        :placeholder="$t('editor.personal.fullNamePlaceholder')"
         :error="errors.fullName"
         @blur="markVisited('fullName')"
         required
       />
       <AppInput
         v-model="resume.personal.headline"
-        label="Título profissional"
-        placeholder="Ex.: Desenvolvedor Full Stack"
+        :label="$t('editor.personal.headline')"
+        :placeholder="$t('editor.personal.headlinePlaceholder')"
       />
       <AppInput
         v-model="resume.personal.email"
-        label="E-mail"
+        :label="$t('editor.personal.email')"
         type="email"
         autocomplete="email"
-        placeholder="voce@exemplo.com"
+        :placeholder="$t('editor.personal.emailPlaceholder')"
         :error="errors.email"
         @blur="markVisited('email')"
       />
       <AppInput
         v-model="resume.personal.phone"
-        label="Telefone"
+        :label="$t('editor.personal.phone')"
         type="tel"
         autocomplete="tel"
-        placeholder="(11) 99999-9999"
+        :placeholder="$t('editor.personal.phonePlaceholder')"
         :error="errors.phone"
         @blur="markVisited('phone')"
       />
       <AppInput
         v-model="resume.personal.location"
-        label="Cidade e estado"
-        placeholder="São Paulo, SP"
+        :label="$t('editor.personal.location')"
+        :placeholder="$t('editor.personal.locationPlaceholder')"
       />
-      <AppInput v-model="resume.personal.website" label="Site pessoal" placeholder="seusite.dev" />
+      <AppInput
+        v-model="resume.personal.website"
+        :label="$t('editor.personal.website')"
+        placeholder="seusite.dev"
+      />
       <AppInput
         v-model="resume.personal.linkedin"
-        label="LinkedIn"
-        placeholder="linkedin.com/in/seu-perfil"
+        :label="$t('editor.personal.linkedin')"
+        :placeholder="$t('editor.personal.linkedinPlaceholder')"
       />
       <!-- Linha inteira: o prefixo fixo ocupa boa parte da largura. -->
       <div class="sm:col-span-2">
         <AppInput
           v-model="githubUser"
-          label="GitHub"
+          :label="$t('editor.personal.github')"
           :prefix="GITHUB_PROFILE_PREFIX"
-          placeholder="seu-usuario"
+          :placeholder="$t('editor.personal.githubPlaceholder')"
           autocomplete="off"
           spellcheck="false"
           :error="errors.github"
