@@ -16,6 +16,8 @@
  * - falhas de rede/timeout viram {@link NetworkError}, sem detalhes internos.
  */
 
+import { currentLocale, t, te } from '@/i18n'
+
 /** Tempo máximo de espera de uma requisição antes de abortar. */
 export const REQUEST_TIMEOUT_MS = 10_000
 
@@ -73,7 +75,7 @@ export class ApiError extends Error {
 
 /** Falha de conexão ou timeout. Não é um erro da API. */
 export class NetworkError extends Error {
-  constructor(message = 'Falha de conexão com o servidor.') {
+  constructor(message = t('common.network.generic')) {
     super(message)
     this.name = 'NetworkError'
   }
@@ -87,16 +89,10 @@ interface ErrorBody {
   }
 }
 
-/** Mensagens genéricas usadas quando o corpo de erro não traz `message`. */
-const FALLBACK_MESSAGES: Record<number, string> = {
-  400: 'Requisição inválida.',
-  401: 'Não autenticado. Faça login novamente.',
-  403: 'Acesso negado.',
-  404: 'Recurso não encontrado.',
-  409: 'Conflito na requisição.',
-  422: 'Dados inválidos.',
-  429: 'Muitas requisições. Tente novamente em instantes.',
-  500: 'Erro interno do servidor. Tente novamente mais tarde.',
+/** Mensagem genérica para um status HTTP (usada quando o corpo não traz `message`). */
+function fallbackMessage(status: number): string {
+  const key = `common.http.${status}`
+  return te(key) ? t(key) : t('common.http.generic')
 }
 
 function parseRetryAfter(headers?: Headers): number | undefined {
@@ -114,10 +110,15 @@ function normalizeApiError(status: number, payload: unknown, headers?: Headers):
   // mensagem do corpo — vazamentos internos do backend (SQL, stack, detalhes
   // de infraestrutura) jamais devem chegar ao usuário. Para 4xx a mensagem é
   // legítima (validações/negócio) e já é "user-safe" por contrato do backend.
+  // Em inglês, prefere a tradução pelo `code` (o texto do backend é em português).
+  const translatedKey = `common.apiErrors.${err?.code ?? ''}`
+  const translated = currentLocale() !== 'pt-BR' && err?.code && te(translatedKey)
   const message =
     status >= 500
-      ? (FALLBACK_MESSAGES[status] ?? 'Algo deu errado. Tente novamente.')
-      : (err?.message ?? FALLBACK_MESSAGES[status] ?? 'Algo deu errado. Tente novamente.')
+      ? fallbackMessage(status)
+      : translated
+        ? t(translatedKey)
+        : (err?.message ?? fallbackMessage(status))
 
   return new ApiError(
     status,
@@ -236,7 +237,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         throw new ApiError(
           response.status,
           'unexpected_response',
-          'Resposta inesperada do servidor. Tente novamente.',
+          t('common.apiErrors.unexpected_response'),
         )
       }
 
@@ -276,10 +277,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         throw error
       }
       if (error instanceof DOMException && error.name === 'AbortError') {
-        throw new NetworkError('O servidor demorou para responder. Tente novamente.')
+        throw new NetworkError(t('common.network.timeout'))
       }
       if (error instanceof TypeError) {
-        throw new NetworkError('Não foi possível conectar ao servidor. Verifique sua conexão.')
+        throw new NetworkError(t('common.network.offline'))
       }
       throw error
     } finally {
@@ -294,10 +295,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
  * Traduz um erro de requisição para uma mensagem segura para o usuário final.
  * Mensagens de `ApiError` vêm do backend e já são adequadas ao usuário.
  */
-export function getUserFacingMessage(
-  error: unknown,
-  fallback = 'Algo deu errado. Tente novamente.',
-): string {
+export function getUserFacingMessage(error: unknown, fallback = t('common.http.generic')): string {
   if (error instanceof ApiError) return error.message
   if (error instanceof NetworkError) return error.message
   return fallback
@@ -314,12 +312,9 @@ export function formatRetryAfter(seconds: number): string {
  * Mensagem amigável para erros de rate limit (429), usando o `Retry-After`
  * do backend quando disponível.
  */
-export function rateLimitMessage(
-  error: unknown,
-  fallback = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
-): string {
+export function rateLimitMessage(error: unknown, fallback = t('common.rateLimit.generic')): string {
   if (error instanceof ApiError && error.retryAfterSeconds !== undefined) {
-    return `Muitas tentativas. Tente novamente em ${formatRetryAfter(error.retryAfterSeconds)}.`
+    return t('common.rateLimit.withWait', { wait: formatRetryAfter(error.retryAfterSeconds) })
   }
   return fallback
 }
