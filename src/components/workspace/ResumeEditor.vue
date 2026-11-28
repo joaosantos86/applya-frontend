@@ -61,7 +61,10 @@ function goTo(index: number): void {
   if (index < 0 || index >= steps.length || index === currentIndex.value) return
   currentIndex.value = index
   // Volta ao topo do painel do editor ao trocar de etapa.
-  root.value?.scrollIntoView?.({ block: 'start' })
+  // Rola só o painel (não scrollIntoView, que também rolava o layout externo
+  // e escondia o cabeçalho no mobile).
+  const panel = root.value?.parentElement
+  panel?.scrollTo?.({ top: 0 })
 }
 </script>
 
