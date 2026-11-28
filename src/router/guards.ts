@@ -1,7 +1,11 @@
+import { watch } from 'vue'
 import type { Router } from 'vue-router'
 
+import { i18n, t } from '@/i18n'
 import { setUnauthorizedHandler } from '@/lib/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { useResumesStore } from '@/stores/resumes'
+import { useSettingsStore } from '@/stores/settings'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -9,12 +13,15 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     /** Bloqueada para usuários já autenticados (login/cadastro). */
     guestOnly?: boolean
-    /** Título do documento. */
-    title?: string
+    /** Chave i18n do título do documento. */
+    titleKey?: string
   }
 }
 
-const DEFAULT_TITLE = 'Applya — Currículos feitos para você'
+function documentTitle(router: Router): string {
+  const key = router.currentRoute.value.meta.titleKey
+  return key ? `${t(key)} · Applya` : t('common.routes.defaultTitle')
+}
 
 /**
  * Guardas de navegação e tratamento global de sessão.
@@ -32,6 +39,9 @@ export function registerGuards(router: Router): void {
   setUnauthorizedHandler(() => {
     const auth = useAuthStore()
     auth.clearSession()
+    // Dados da conta anterior não podem aparecer para quem entrar depois.
+    useResumesStore().reset()
+    useSettingsStore().reset()
 
     const current = router.currentRoute.value
     if (current.meta.requiresAuth) {
@@ -55,7 +65,15 @@ export function registerGuards(router: Router): void {
     }
   })
 
-  router.afterEach((to) => {
-    document.title = to.meta.title ? `${to.meta.title} · Applya` : DEFAULT_TITLE
+  router.afterEach(() => {
+    document.title = documentTitle(router)
   })
+
+  // Troca de idioma atualiza o título da aba na hora.
+  watch(
+    () => i18n.global.locale.value,
+    () => {
+      document.title = documentTitle(router)
+    },
+  )
 }

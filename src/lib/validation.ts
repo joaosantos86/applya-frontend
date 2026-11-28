@@ -8,6 +8,8 @@
  * minúscula ou número.
  */
 
+import { t } from '@/i18n'
+
 export const PASSWORD_MIN_LENGTH = 8
 export const PASSWORD_MAX_LENGTH = 256
 export const NAME_MIN_LENGTH = 2
@@ -55,13 +57,13 @@ export function validateLogin(email: string, password: string): LoginFormErrors 
   const errors: LoginFormErrors = {}
 
   if (!isNonEmpty(email)) {
-    errors.email = 'Informe seu e-mail.'
+    errors.email = t('common.validation.emailRequired')
   } else if (!isValidEmail(email)) {
-    errors.email = 'Informe um e-mail válido.'
+    errors.email = t('common.validation.emailInvalid')
   }
 
   if (!isNonEmpty(password)) {
-    errors.password = 'Informe sua senha.'
+    errors.password = t('common.validation.passwordRequired')
   }
 
   return errors
@@ -83,31 +85,31 @@ export function validateRegister(
   const errors: RegisterFormErrors = {}
 
   if (!isNonEmpty(name)) {
-    errors.name = 'Informe seu nome completo.'
+    errors.name = t('common.validation.nameRequired')
   } else if (name.trim().length < NAME_MIN_LENGTH) {
-    errors.name = `O nome deve ter pelo menos ${NAME_MIN_LENGTH} caracteres.`
+    errors.name = t('common.validation.nameMin', { n: NAME_MIN_LENGTH })
   } else if (name.length > NAME_MAX_LENGTH) {
-    errors.name = `O nome deve ter no máximo ${NAME_MAX_LENGTH} caracteres.`
+    errors.name = t('common.validation.nameMax', { n: NAME_MAX_LENGTH })
   }
 
   if (!isNonEmpty(email)) {
-    errors.email = 'Informe seu e-mail.'
+    errors.email = t('common.validation.emailRequired')
   } else if (!isValidEmail(email)) {
-    errors.email = 'Informe um e-mail válido.'
+    errors.email = t('common.validation.emailInvalid')
   }
 
   if (!isNonEmpty(password)) {
-    errors.password = 'Crie uma senha.'
+    errors.password = t('common.validation.createPassword')
   } else if (password.length < PASSWORD_MIN_LENGTH) {
-    errors.password = `A senha deve ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`
+    errors.password = t('common.validation.passwordMin', { n: PASSWORD_MIN_LENGTH })
   } else if (password.length > PASSWORD_MAX_LENGTH) {
-    errors.password = `A senha deve ter no máximo ${PASSWORD_MAX_LENGTH} caracteres.`
+    errors.password = t('common.validation.passwordMax', { n: PASSWORD_MAX_LENGTH })
   }
 
   if (!isNonEmpty(confirmPassword)) {
-    errors.confirmPassword = 'Confirme sua senha.'
+    errors.confirmPassword = t('common.validation.confirmPassword')
   } else if (confirmPassword !== password) {
-    errors.confirmPassword = 'As senhas não coincidem.'
+    errors.confirmPassword = t('common.validation.passwordsMismatch')
   }
 
   return errors
@@ -125,17 +127,17 @@ export function validateResetPassword(
   const errors: ResetPasswordFormErrors = {}
 
   if (!isNonEmpty(password)) {
-    errors.password = 'Crie uma nova senha.'
+    errors.password = t('common.validation.createNewPassword')
   } else if (password.length < PASSWORD_MIN_LENGTH) {
-    errors.password = `A senha deve ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`
+    errors.password = t('common.validation.passwordMin', { n: PASSWORD_MIN_LENGTH })
   } else if (password.length > PASSWORD_MAX_LENGTH) {
-    errors.password = `A senha deve ter no máximo ${PASSWORD_MAX_LENGTH} caracteres.`
+    errors.password = t('common.validation.passwordMax', { n: PASSWORD_MAX_LENGTH })
   }
 
   if (!isNonEmpty(confirmPassword)) {
-    errors.confirmPassword = 'Confirme a nova senha.'
+    errors.confirmPassword = t('common.validation.confirmNewPassword')
   } else if (confirmPassword !== password) {
-    errors.confirmPassword = 'As senhas não coincidem.'
+    errors.confirmPassword = t('common.validation.passwordsMismatch')
   }
 
   return errors
@@ -149,9 +151,9 @@ export function validateForgotPassword(email: string): ForgotPasswordFormErrors 
   const errors: ForgotPasswordFormErrors = {}
 
   if (!isNonEmpty(email)) {
-    errors.email = 'Informe seu e-mail.'
+    errors.email = t('common.validation.emailRequired')
   } else if (!isValidEmail(email)) {
-    errors.email = 'Informe um e-mail válido.'
+    errors.email = t('common.validation.emailInvalid')
   }
 
   return errors
@@ -165,4 +167,65 @@ export function validateForgotPassword(email: string): ForgotPasswordFormErrors 
  */
 export function hasErrors(errors: object): boolean {
   return Object.values(errors).some((value) => value !== undefined && value !== null)
+}
+
+/** true para URLs http(s) bem formadas (vazio é tratado pelo chamador). */
+export function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+export function validateProfileName(name: string): string | undefined {
+  if (!isNonEmpty(name)) return t('common.validation.profileNameRequired')
+  if (name.trim().length < NAME_MIN_LENGTH) {
+    return t('common.validation.nameMin', { n: NAME_MIN_LENGTH })
+  }
+  if (name.length > NAME_MAX_LENGTH) {
+    return t('common.validation.nameMax', { n: NAME_MAX_LENGTH })
+  }
+  return undefined
+}
+
+export function validateProfileEmail(email: string): string | undefined {
+  if (!isNonEmpty(email)) return t('common.validation.emailRequired')
+  if (!isValidEmail(email)) return t('common.validation.emailInvalid')
+  return undefined
+}
+
+export interface ChangePasswordErrors {
+  currentPassword?: string
+  newPassword?: string
+  confirmPassword?: string
+}
+
+export function validateChangePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): ChangePasswordErrors {
+  const errors: ChangePasswordErrors = {}
+
+  if (!currentPassword) errors.currentPassword = t('common.validation.currentPasswordRequired')
+
+  if (!newPassword) {
+    errors.newPassword = t('common.validation.createNewPassword')
+  } else if (newPassword.length < PASSWORD_MIN_LENGTH) {
+    errors.newPassword = t('common.validation.passwordMin', { n: PASSWORD_MIN_LENGTH })
+  } else if (newPassword.length > PASSWORD_MAX_LENGTH) {
+    errors.newPassword = t('common.validation.passwordMax', { n: PASSWORD_MAX_LENGTH })
+  } else if (newPassword === currentPassword) {
+    errors.newPassword = t('common.validation.passwordDifferent')
+  }
+
+  if (!confirmPassword) {
+    errors.confirmPassword = t('common.validation.confirmNewPassword')
+  } else if (confirmPassword !== newPassword) {
+    errors.confirmPassword = t('common.validation.passwordsMismatch')
+  }
+
+  return errors
 }

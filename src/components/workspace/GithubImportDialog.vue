@@ -26,11 +26,14 @@ import {
 import { displayUrl, projectFromApi, skillFromApi } from '@/lib/resume/mapper'
 import type { ResumeProject, ResumeSkill } from '@/lib/resume/types'
 import { useResumesStore } from '@/stores/resumes'
+import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const store = useResumesStore()
+const settings = useSettingsStore()
 const { notify } = useToast()
 
 type Phase = 'idle' | 'loading' | 'done' | 'error'
@@ -70,7 +73,10 @@ watch(
     preview.value = null
     failure.value = null
     fieldError.value = undefined
-    const suggested = usernameFromGitHubField(store.selectedResume.personal.github)
+    // Prioridade: usuário salvo nas preferências, depois o do campo GitHub do currículo.
+    const suggested =
+      settings.resumeDefaults.github_username ||
+      usernameFromGitHubField(store.selectedResume.personal.github)
     if (suggested && !username.value) username.value = suggested
   },
 )
@@ -89,15 +95,15 @@ function describeError(error: unknown, user: string): ImportError {
       case 400:
         return { message: error.message, retryable: false }
       case 401:
-        return { message: 'Sua sessão expirou. Entre novamente para importar.', retryable: false }
+        return { message: t('workspace.github.sessionExpired'), retryable: false }
       case 404:
         return {
-          message: `Não encontramos o perfil @${user} no GitHub. Confira o nome de usuário.`,
+          message: t('workspace.github.notFound', { user }),
           retryable: false,
         }
       case 429:
         return {
-          message: rateLimitMessage(error, 'Muitas importações seguidas. Aguarde um pouco.'),
+          message: rateLimitMessage(error, t('workspace.github.tooMany')),
           retryable: true,
         }
       case 502:
@@ -105,15 +111,15 @@ function describeError(error: unknown, user: string): ImportError {
         return {
           message:
             error.code === 'github_rate_limited'
-              ? 'O GitHub limitou as consultas no momento. Tente novamente mais tarde.'
-              : 'Não foi possível consultar o GitHub agora. Tente novamente em instantes.',
+              ? t('workspace.github.githubLimited')
+              : t('workspace.github.githubDown'),
           retryable: true,
         }
     }
   }
   if (error instanceof NetworkError) return { message: error.message, retryable: true }
   return {
-    message: getUserFacingMessage(error, 'Não foi possível buscar os repositórios.'),
+    message: getUserFacingMessage(error, t('workspace.github.searchError')),
     retryable: true,
   }
 }
@@ -121,7 +127,7 @@ function describeError(error: unknown, user: string): ImportError {
 async function search(): Promise<void> {
   const user = normalizeGitHubUsername(username.value)
   if (!user) {
-    fieldError.value = 'Informe o usuário do GitHub.'
+    fieldError.value = t('workspace.github.usernameRequired')
     return
   }
   fieldError.value = undefined
@@ -143,6 +149,10 @@ async function search(): Promise<void> {
       skills.filter((s) => !skillInResume(s)).map((s) => skillKey(s.name)),
     )
     phase.value = 'done'
+    // Lembra o usuário para a próxima importação (falha aqui não atrapalha o fluxo).
+    if (user !== settings.resumeDefaults.github_username) {
+      void settings.update({ resume_defaults: { github_username: user } })
+    }
   } catch (error) {
     if (seq !== requestSeq) return
     failure.value = describeError(error, user)
@@ -170,10 +180,6 @@ const isEmpty = computed(
   () => !!preview.value && !preview.value.projects.length && !preview.value.skills.length,
 )
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
-
 function confirmImport(): void {
   if (!preview.value) return
   const projects = preview.value.projects.filter((p) => selectedProjectIds.value.has(p.id))
@@ -181,14 +187,14 @@ function confirmImport(): void {
   const added = store.applyGitHubImport(projects, skills)
 
   const parts = [
-    added.projects ? plural(added.projects, 'projeto', 'projetos') : '',
-    added.skills ? plural(added.skills, 'habilidade', 'habilidades') : '',
+    added.projects ? t('workspace.github.projectCount', added.projects) : '',
+    added.skills ? t('workspace.github.skillCount', added.skills) : '',
   ].filter(Boolean)
 
   if (parts.length) {
-    notify(`${parts.join(' e ')} adicionados ao rascunho. Salve para manter no currículo.`)
+    notify(t('workspace.github.added', { items: parts.join(t('workspace.github.and')) }))
   } else {
-    notify('Os itens escolhidos já estavam no currículo.', 'info')
+    notify(t('workspace.github.alreadyHad'), 'info')
   }
   emit('close')
 }
@@ -198,18 +204,18 @@ function confirmImport(): void {
   <AppModal
     :open="open"
     size="lg"
-    title="Importar do GitHub"
-    description="Busque seus repositórios públicos e escolha o que adicionar. Nada é salvo até você salvar o currículo."
-    close-label="Fechar importação"
+    :title="$t('workspace.github.title')"
+    :description="$t('workspace.github.description')"
+    :close-label="$t('workspace.github.closeLabel')"
     @close="emit('close')"
   >
     <form class="flex items-start gap-2" novalidate @submit.prevent="search">
       <div class="min-w-0 flex-1">
         <AppInput
           v-model="username"
-          label="Usuário do GitHub"
+          :label="$t('workspace.github.usernameLabel')"
           hide-label
-          placeholder="Usuário do GitHub"
+          :placeholder="$t('workspace.github.usernameLabel')"
           autocomplete="off"
           spellcheck="false"
           maxlength="100"
@@ -222,20 +228,20 @@ function confirmImport(): void {
         </AppInput>
       </div>
       <AppButton type="submit" :loading="phase === 'loading'">
-        {{ phase === 'loading' ? 'Buscando…' : 'Buscar' }}
+        {{ phase === 'loading' ? $t('workspace.github.searching') : $t('workspace.github.search') }}
       </AppButton>
     </form>
 
     <div class="mt-5" aria-live="polite">
       <p v-if="phase === 'loading'" class="text-sm text-text-secondary">
-        Consultando repositórios públicos…
+        {{ $t('workspace.github.loading') }}
       </p>
 
       <div v-else-if="phase === 'error' && failure" class="space-y-3">
         <FormAlert variant="error" :message="failure.message" />
         <AppButton v-if="failure.retryable" variant="outline" size="sm" @click="search">
           <RefreshCcw class="size-4" aria-hidden="true" />
-          Tentar novamente
+          {{ $t('common.tryAgain') }}
         </AppButton>
       </div>
 
@@ -246,18 +252,17 @@ function confirmImport(): void {
           class="mb-4 flex items-start gap-2 rounded-md border border-border bg-subtle px-3 py-2.5 text-sm text-text-secondary"
         >
           <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          A lista é parcial: mostramos apenas parte dos repositórios de @{{ preview.username }}.
+          {{ $t('workspace.github.truncated', { user: preview.username }) }}
         </p>
 
         <p v-if="isEmpty" role="status" class="text-sm text-text-secondary">
-          O perfil @{{ preview.username }} existe, mas não tem repositórios públicos elegíveis.
-          Forks, arquivados e privados não são importados.
+          {{ $t('workspace.github.empty', { user: preview.username }) }}
         </p>
 
         <template v-else>
           <fieldset v-if="preview.projects.length">
             <legend class="mb-2 text-sm font-medium text-text-primary">
-              Projetos
+              {{ $t('workspace.github.projects') }}
               <span class="font-normal text-text-muted tabular-nums">
                 · {{ preview.projects.length }}
               </span>
@@ -280,7 +285,7 @@ function confirmImport(): void {
                         {{ project.name }}
                       </span>
                       <span v-if="inResume(project)" class="shrink-0 text-xs text-text-muted">
-                        Já no currículo
+                        {{ $t('workspace.github.alreadyIn') }}
                       </span>
                     </span>
                     <span
@@ -302,7 +307,7 @@ function confirmImport(): void {
                         target="_blank"
                         rel="noopener noreferrer"
                         class="inline-flex items-center gap-1 underline decoration-border-strong underline-offset-2 hover:text-text-primary hover:decoration-text-primary"
-                        :aria-label="`Abrir repositório ${project.name} em nova aba`"
+                        :aria-label="$t('workspace.github.openRepo', { name: project.name })"
                       >
                         {{ displayUrl(project.repository) }}
                         <ExternalLink class="size-3" aria-hidden="true" />
@@ -315,9 +320,11 @@ function confirmImport(): void {
           </fieldset>
 
           <fieldset v-if="preview.skills.length" class="mt-5">
-            <legend class="text-sm font-medium text-text-primary">Habilidades sugeridas</legend>
+            <legend class="text-sm font-medium text-text-primary">
+              {{ $t('workspace.github.skills') }}
+            </legend>
             <p class="mt-0.5 mb-2 text-xs text-text-muted">
-              Linguagens principais dos repositórios. Entram na seção Habilidades.
+              {{ $t('workspace.github.skillsHint') }}
             </p>
             <ul class="flex flex-wrap gap-2">
               <li v-for="skill in preview.skills" :key="skill.id">
@@ -334,7 +341,9 @@ function confirmImport(): void {
                     "
                   />
                   {{ skill.name }}
-                  <span v-if="skillInResume(skill)" class="sr-only">(já no currículo)</span>
+                  <span v-if="skillInResume(skill)" class="sr-only">{{
+                    $t('workspace.github.alreadyInSr')
+                  }}</span>
                 </label>
               </li>
             </ul>
@@ -344,9 +353,9 @@ function confirmImport(): void {
     </div>
 
     <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-      <AppButton variant="ghost" @click="emit('close')">Cancelar</AppButton>
+      <AppButton variant="ghost" @click="emit('close')">{{ $t('common.cancel') }}</AppButton>
       <AppButton :disabled="phase !== 'done' || selectionCount === 0" @click="confirmImport">
-        Adicionar ao currículo
+        {{ $t('workspace.github.add') }}
       </AppButton>
     </div>
   </AppModal>

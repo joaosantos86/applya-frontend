@@ -4,8 +4,14 @@ import { computed } from 'vue'
 import { formatDateRange } from '@/lib/resume/format'
 import { displayUrl } from '@/lib/resume/mapper'
 import type { Resume } from '@/lib/resume/types'
+import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 
-const props = defineProps<{ resume: Resume }>()
+const settings = useSettingsStore()
+
+const props = withDefaults(defineProps<{ resume: Resume; paperSize?: 'A4' | 'Letter' }>(), {
+  paperSize: 'A4',
+})
 
 const contactItems = computed(() => {
   const personal = props.resume.personal
@@ -19,6 +25,13 @@ const contactItems = computed(() => {
   ].filter((item) => item.trim().length > 0)
 })
 
+/** Títulos das seções, no idioma padrão do currículo (preferências). */
+function heading(
+  key: 'summary' | 'experience' | 'education' | 'skills' | 'projects' | 'project' | 'language',
+) {
+  return t(`workspace.preview.${key}`, {}, { locale: settings.resumeDefaults.language })
+}
+
 const hasSummary = computed(() => props.resume.summary.trim().length > 0)
 
 function descriptionLines(description: string): string[] {
@@ -31,8 +44,9 @@ function descriptionLines(description: string): string[] {
 
 <template>
   <article
-    class="paper resume-sheet mx-auto aspect-[210/297] w-full max-w-[794px] bg-surface px-8 py-10 font-serif text-text-primary sm:px-14 sm:py-14"
-    aria-label="Pré-visualização do currículo"
+    class="paper resume-sheet mx-auto w-full max-w-[794px] bg-surface px-8 py-10 font-serif text-text-primary sm:px-14 sm:py-14"
+    :style="{ aspectRatio: paperSize === 'Letter' ? '8.5 / 11' : '210 / 297' }"
+    :aria-label="$t('workspace.preview.aria')"
   >
     <header class="pb-5">
       <h1 class="text-[26px] leading-tight font-semibold tracking-tight sm:text-[30px]">
@@ -54,14 +68,14 @@ function descriptionLines(description: string): string[] {
     </header>
 
     <section v-if="hasSummary" class="resume-section">
-      <h2 class="resume-heading">Resumo profissional</h2>
+      <h2 class="resume-heading">{{ heading('summary') }}</h2>
       <p class="text-[12.5px] leading-relaxed whitespace-pre-line">
         {{ resume.summary }}
       </p>
     </section>
 
     <section v-if="resume.experiences.length" class="resume-section">
-      <h2 class="resume-heading">Experiência profissional</h2>
+      <h2 class="resume-heading">{{ heading('experience') }}</h2>
 
       <div class="space-y-4">
         <div v-for="experience in resume.experiences" :key="experience.id">
@@ -91,7 +105,7 @@ function descriptionLines(description: string): string[] {
     </section>
 
     <section v-if="resume.education.length" class="resume-section">
-      <h2 class="resume-heading">Formação acadêmica</h2>
+      <h2 class="resume-heading">{{ heading('education') }}</h2>
 
       <div class="space-y-3">
         <div v-for="education in resume.education" :key="education.id">
@@ -119,7 +133,7 @@ function descriptionLines(description: string): string[] {
     </section>
 
     <section v-if="resume.skills.length" class="resume-section">
-      <h2 class="resume-heading">Habilidades</h2>
+      <h2 class="resume-heading">{{ heading('skills') }}</h2>
 
       <ul class="flex flex-wrap text-[12.5px] leading-relaxed">
         <li v-for="skill in resume.skills" :key="skill.id" class="skill-item">
@@ -129,12 +143,12 @@ function descriptionLines(description: string): string[] {
     </section>
 
     <section v-if="resume.projects.length" class="resume-section">
-      <h2 class="resume-heading">Projetos</h2>
+      <h2 class="resume-heading">{{ heading('projects') }}</h2>
 
       <div class="space-y-3">
         <div v-for="project in resume.projects" :key="project.id">
           <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-            <h3 class="text-[13.5px] font-semibold">{{ project.name || 'Projeto' }}</h3>
+            <h3 class="text-[13.5px] font-semibold">{{ project.name || heading('project') }}</h3>
             <p class="flex flex-wrap gap-x-3 font-sans text-[11px] text-text-muted">
               <span v-if="project.url" class="break-all">{{ displayUrl(project.url) }}</span>
               <span v-if="project.repository" class="break-all">{{
@@ -163,7 +177,7 @@ function descriptionLines(description: string): string[] {
           :key="language.id"
           class="flex items-baseline justify-between gap-4"
         >
-          <span>{{ language.name || 'Idioma' }}</span>
+          <span>{{ language.name || heading('language') }}</span>
           <span class="text-text-secondary italic">{{ language.proficiency }}</span>
         </li>
       </ul>

@@ -96,6 +96,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** Atualiza o usuário local depois de editar o perfil. */
+  function setUser(next: AuthUser): void {
+    user.value = next
+  }
+
   /** Descarta o estado local de sessão (sem chamada ao servidor). */
   function clearSession(): void {
     epoch += 1
@@ -125,5 +130,6 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     clearSession,
+    setUser,
   }
 })
