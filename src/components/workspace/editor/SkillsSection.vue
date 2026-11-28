@@ -28,16 +28,16 @@ const skillNames = computed<string[]>({
 <template>
   <SectionCard
     id="resume-section-skills"
-    title="Habilidades"
-    description="Tecnologias, ferramentas e competências que você domina."
+    :title="$t('editor.skills.title')"
+    :description="$t('editor.skills.description')"
     :badge="resume.skills.length"
   >
     <TagsInput
       v-model="skillNames"
-      label="Habilidades"
-      placeholder="Ex.: TypeScript, Go, Docker"
-      hint="Use nomes curtos. Pressione Enter para adicionar."
-      add-label="Adicionar"
+      :label="$t('editor.skills.label')"
+      :placeholder="$t('editor.skills.placeholder')"
+      :hint="$t('editor.skills.hint')"
+      :add-label="$t('editor.skills.add')"
       @change="store.touch()"
     />
   </SectionCard>

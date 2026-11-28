@@ -14,6 +14,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
+import { t } from '@/i18n'
 import { ApiError, getUserFacingMessage, rateLimitMessage } from '@/lib/api/client'
 import * as resumesApi from '@/lib/api/resumes'
 import { mergeProjects, mergeSkills } from '@/lib/resume/githubImport'
@@ -54,9 +55,6 @@ interface SaveState {
 
 /** Resultado de ações que o componente precisa comunicar ao usuário. */
 export type ActionResult<T = void> = { ok: true; value: T } | { ok: false; error: string }
-
-const CONFLICT_MESSAGE =
-  'Este currículo foi alterado em outra aba ou dispositivo. Recarregue para ver a versão mais recente.'
 
 function fail(error: unknown, fallback: string): { ok: false; error: string } {
   return { ok: false, error: getUserFacingMessage(error, fallback) }
@@ -172,7 +170,7 @@ export const useResumesStore = defineStore('resumes', () => {
       loadStatus.value = 'ready'
     } catch (error) {
       if (current !== generation) return
-      loadError.value = getUserFacingMessage(error, 'Não foi possível carregar seus currículos.')
+      loadError.value = getUserFacingMessage(error, t('workspace.loadError'))
       loadStatus.value = 'error'
     }
   }
@@ -201,11 +199,11 @@ export const useResumesStore = defineStore('resumes', () => {
   async function save(): Promise<ActionResult> {
     const id = selectedId.value
     const draft = id ? drafts.value[id] : undefined
-    if (!id || !draft) return { ok: false, error: 'Nenhum currículo aberto.' }
+    if (!id || !draft) return { ok: false, error: t('workspace.errors.noResume') }
 
     const state = stateOf(id)
-    if (state.status === 'saving') return { ok: false, error: 'Salvamento em andamento.' }
-    if (state.status === 'conflict') return { ok: false, error: CONFLICT_MESSAGE }
+    if (state.status === 'saving') return { ok: false, error: t('workspace.errors.saveInProgress') }
+    if (state.status === 'conflict') return { ok: false, error: t('workspace.errors.conflict') }
 
     const sentFingerprint = contentFingerprint(draft)
     const patch: resumesApi.ResumePatch = { data: contentToApi(draft), revision: draft.revision }
@@ -235,10 +233,10 @@ export const useResumesStore = defineStore('resumes', () => {
       return { ok: true, value: undefined }
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setState(id, { status: 'conflict', error: CONFLICT_MESSAGE })
-        return { ok: false, error: CONFLICT_MESSAGE }
+        setState(id, { status: 'conflict', error: t('workspace.errors.conflict') })
+        return { ok: false, error: t('workspace.errors.conflict') }
       }
-      const message = getUserFacingMessage(error, 'Não foi possível salvar. Tente novamente.')
+      const message = getUserFacingMessage(error, t('workspace.errors.save'))
       setState(id, { status: 'error', error: message })
       return { ok: false, error: message }
     }
@@ -248,7 +246,7 @@ export const useResumesStore = defineStore('resumes', () => {
   async function reloadSelected(): Promise<ActionResult> {
     const id = selectedId.value
     const draft = id ? drafts.value[id] : undefined
-    if (!id || !draft) return { ok: false, error: 'Nenhum currículo aberto.' }
+    if (!id || !draft) return { ok: false, error: t('workspace.errors.noResume') }
 
     try {
       const fresh = resumeFromApi(
@@ -259,7 +257,7 @@ export const useResumesStore = defineStore('resumes', () => {
       setState(id, { status: 'clean', error: null })
       return { ok: true, value: undefined }
     } catch (error) {
-      return fail(error, 'Não foi possível recarregar o currículo.')
+      return fail(error, t('workspace.errors.reload'))
     }
   }
 
@@ -270,7 +268,7 @@ export const useResumesStore = defineStore('resumes', () => {
       return { ok: true, value: undefined }
     }
     if (!versions.value.some((item) => item.id === id)) {
-      return { ok: false, error: 'Currículo não encontrado.' }
+      return { ok: false, error: t('workspace.errors.notFound') }
     }
 
     openingId.value = id
@@ -282,7 +280,7 @@ export const useResumesStore = defineStore('resumes', () => {
       if (openingId.value === id) selectedId.value = id
       return { ok: true, value: undefined }
     } catch (error) {
-      return fail(error, 'Não foi possível abrir esta versão.')
+      return fail(error, t('workspace.errors.openVersion'))
     } finally {
       if (openingId.value === id) openingId.value = null
     }
@@ -294,7 +292,7 @@ export const useResumesStore = defineStore('resumes', () => {
    */
   async function createVersion(name: string): Promise<ActionResult<Resume>> {
     const trimmed = name.trim()
-    if (!trimmed) return { ok: false, error: 'Informe um nome para a versão.' }
+    if (!trimmed) return { ok: false, error: t('workspace.errors.versionName') }
     if (
       baseId.value &&
       stateOf(baseId.value).status !== 'clean' &&
@@ -302,7 +300,7 @@ export const useResumesStore = defineStore('resumes', () => {
     ) {
       return {
         ok: false,
-        error: 'Salve as alterações do currículo-base antes de criar uma versão a partir dele.',
+        error: t('workspace.errors.saveBaseFirst'),
       }
     }
 
@@ -313,15 +311,15 @@ export const useResumesStore = defineStore('resumes', () => {
       selectedId.value = version.id
       return { ok: true, value: version }
     } catch (error) {
-      return fail(error, 'Não foi possível criar a versão.')
+      return fail(error, t('workspace.errors.createVersion'))
     }
   }
 
   async function renameVersion(id: string, name: string): Promise<ActionResult> {
     const trimmed = name.trim()
-    if (!trimmed) return { ok: false, error: 'Informe um nome para a versão.' }
+    if (!trimmed) return { ok: false, error: t('workspace.errors.versionName') }
     const summary = versions.value.find((item) => item.id === id)
-    if (!summary) return { ok: false, error: 'Versão não encontrada.' }
+    if (!summary) return { ok: false, error: t('workspace.errors.versionNotFound') }
 
     const draft = drafts.value[id]
     try {
@@ -341,9 +339,9 @@ export const useResumesStore = defineStore('resumes', () => {
       return { ok: true, value: undefined }
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        return { ok: false, error: CONFLICT_MESSAGE }
+        return { ok: false, error: t('workspace.errors.conflict') }
       }
-      return fail(error, 'Não foi possível renomear a versão.')
+      return fail(error, t('workspace.errors.renameVersion'))
     }
   }
 
@@ -351,7 +349,7 @@ export const useResumesStore = defineStore('resumes', () => {
     try {
       await resumesApi.deleteVersion(id)
     } catch (error) {
-      return fail(error, 'Não foi possível excluir a versão.')
+      return fail(error, t('workspace.errors.deleteVersion'))
     }
 
     versions.value = versions.value.filter((item) => item.id !== id)
@@ -369,7 +367,7 @@ export const useResumesStore = defineStore('resumes', () => {
    */
   async function exportPdf(): Promise<ActionResult<Blob>> {
     const draft = selectedResume.value
-    if (!draft) return { ok: false, error: 'Nenhum currículo aberto.' }
+    if (!draft) return { ok: false, error: t('workspace.errors.noResume') }
 
     try {
       const blob = await resumesApi.exportResumePdf(contentToApi(draft))
@@ -378,10 +376,10 @@ export const useResumesStore = defineStore('resumes', () => {
       if (error instanceof ApiError && error.status === 429) {
         return {
           ok: false,
-          error: rateLimitMessage(error, 'Muitas exportações seguidas. Aguarde um pouco.'),
+          error: rateLimitMessage(error, t('workspace.errors.tooManyExports')),
         }
       }
-      return fail(error, 'Não foi possível gerar o PDF. Tente novamente.')
+      return fail(error, t('workspace.errors.exportPdf'))
     }
   }
 

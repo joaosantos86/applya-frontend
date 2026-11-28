@@ -10,6 +10,7 @@ import FormAlert from '@/components/ui/FormAlert.vue'
 import { forgotPassword } from '@/lib/api/auth'
 import { ApiError, NetworkError, rateLimitMessage } from '@/lib/api/client'
 import { hasErrors, normalizeEmailInput, validateForgotPassword } from '@/lib/validation'
+import { t } from '@/i18n'
 
 const form = reactive({ email: '' })
 
@@ -47,7 +48,7 @@ async function onSubmit() {
     } else if (error instanceof NetworkError) {
       errorMessage.value = error.message
     } else {
-      errorMessage.value = 'Não foi possível enviar o link. Tente novamente.'
+      errorMessage.value = t('auth.forgot.error')
     }
   } finally {
     sending.value = false
@@ -56,21 +57,15 @@ async function onSubmit() {
 </script>
 
 <template>
-  <AuthLayout
-    title="Esqueceu sua senha?"
-    description="Informe seu e-mail e enviaremos um link para redefinir sua senha"
-  >
+  <AuthLayout :title="$t('auth.forgot.title')" :description="$t('auth.forgot.description')">
     <div v-if="sent" class="space-y-5">
-      <FormAlert
-        variant="success"
-        message="Se existir uma conta associada a este e-mail, enviaremos um link para redefinir sua senha. Verifique também a pasta de spam."
-      />
+      <FormAlert variant="success" :message="$t('auth.forgot.sent')" />
       <p class="text-sm text-text-secondary">
         <RouterLink
           :to="{ name: 'login' }"
           class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
         >
-          Voltar ao login
+          {{ $t('auth.backToLogin') }}
         </RouterLink>
       </p>
     </div>
@@ -80,10 +75,10 @@ async function onSubmit() {
 
       <AppInput
         v-model="form.email"
-        label="E-mail"
+        :label="$t('common.fields.email')"
         type="email"
         autocomplete="email"
-        placeholder="voce@exemplo.com"
+        :placeholder="$t('auth.register.emailPlaceholder')"
         maxlength="254"
         :error="errors.email"
         :disabled="sending"
@@ -97,16 +92,16 @@ async function onSubmit() {
       </AppInput>
 
       <AppButton type="submit" size="lg" block class="mt-6" :loading="sending">
-        {{ sending ? 'Enviando…' : 'Enviar link de recuperação' }}
+        {{ sending ? $t('common.sending') : $t('auth.forgot.submit') }}
       </AppButton>
 
       <p class="text-sm text-text-secondary">
-        Lembrou sua senha?
+        {{ $t('auth.forgot.remembered') }}
         <RouterLink
           :to="{ name: 'login' }"
           class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
         >
-          Voltar ao login
+          {{ $t('auth.backToLogin') }}
         </RouterLink>
       </p>
     </form>

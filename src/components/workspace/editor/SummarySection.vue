@@ -15,15 +15,15 @@ const characters = computed(() => resume.value.summary.length)
 <template>
   <SectionCard
     id="resume-section-summary"
-    title="Resumo profissional"
-    description="Dois ou três parágrafos curtos sobre sua trajetória."
+    :title="$t('editor.summary.title')"
+    :description="$t('editor.summary.description')"
   >
     <AppTextarea
       v-model="resume.summary"
-      label="Resumo"
+      :label="$t('editor.summary.label')"
       :rows="6"
-      placeholder="Conte quem você é, o que faz bem e o tipo de problema que gosta de resolver."
-      hint="Prefira frases concretas e evite clichês. Este texto aparece no topo da prévia."
+      :placeholder="$t('editor.summary.placeholder')"
+      :hint="$t('editor.summary.hint')"
     />
 
     <p class="mt-2 text-right text-xs text-text-muted tabular-nums" aria-hidden="true">

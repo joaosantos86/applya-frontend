@@ -11,6 +11,7 @@ import { useResendCooldown } from '@/composables/useResendCooldown'
 import { resendVerification } from '@/lib/api/auth'
 import { ApiError, getUserFacingMessage, rateLimitMessage } from '@/lib/api/client'
 import { isValidEmail, normalizeEmailInput, validateForgotPassword } from '@/lib/validation'
+import { t } from '@/i18n'
 
 const route = useRoute()
 
@@ -51,7 +52,7 @@ async function onResend() {
     await resendVerification(normalizeEmailInput(email.value))
     feedback.value = {
       variant: 'success',
-      message: 'E-mail de confirmação reenviado. Verifique sua caixa de entrada.',
+      message: t('auth.checkEmail.resendSuccess'),
     }
     start()
   } catch (error) {
@@ -60,7 +61,7 @@ async function onResend() {
       message:
         error instanceof ApiError && error.code === 'rate_limited'
           ? rateLimitMessage(error)
-          : getUserFacingMessage(error, 'Não foi possível reenviar o e-mail. Tente novamente.'),
+          : getUserFacingMessage(error, t('auth.checkEmail.resendError')),
     }
   } finally {
     sending.value = false
@@ -69,10 +70,7 @@ async function onResend() {
 </script>
 
 <template>
-  <AuthLayout
-    title="Verifique seu e-mail"
-    description="Confira sua caixa de entrada ou solicite um novo link de confirmação"
-  >
+  <AuthLayout :title="$t('auth.checkEmail.title')" :description="$t('auth.checkEmail.description')">
     <div class="space-y-5">
       <div class="flex">
         <span
@@ -84,31 +82,27 @@ async function onResend() {
 
       <p class="text-sm text-text-secondary">
         <template v-if="validEmail">
-          Confira a caixa de entrada de
+          {{ $t('auth.checkEmail.checkInbox') }}
           <span class="font-medium text-text-primary">{{ email }}</span
-          >. Use o link de confirmação para ativar sua conta.
+          >. {{ $t('auth.checkEmail.useLink') }}
         </template>
         <template v-else>
-          Informe o e-mail usado no cadastro para solicitar um novo link de confirmação.
+          {{ $t('auth.checkEmail.enterEmail') }}
         </template>
       </p>
 
       <p class="text-sm text-text-secondary">
-        Não encontrou o e-mail? Verifique também a pasta de spam ou lixo eletrônico.
+        {{ $t('auth.checkEmail.spam') }}
       </p>
 
-      <FormAlert
-        v-if="emailNotSent"
-        variant="error"
-        message="Não foi possível enviar o e-mail de confirmação automaticamente. Sua conta foi criada — use o botão abaixo para reenviar."
-      />
+      <FormAlert v-if="emailNotSent" variant="error" :message="$t('auth.checkEmail.notSent')" />
 
       <FormAlert v-if="feedback" :variant="feedback.variant" :message="feedback.message" />
 
       <form class="space-y-4" novalidate @submit.prevent="onResend">
         <AppInput
           v-model="email"
-          label="E-mail"
+          :label="$t('common.fields.email')"
           type="email"
           autocomplete="email"
           maxlength="254"
@@ -126,9 +120,11 @@ async function onResend() {
           :loading="sending"
           :disabled="!canResend || !validEmail"
         >
-          <template v-if="sending">Enviando…</template>
-          <template v-else-if="!canResend">Reenviar em {{ remaining }}s</template>
-          <template v-else>Reenviar e-mail</template>
+          <template v-if="sending">{{ $t('common.sending') }}</template>
+          <template v-else-if="!canResend">{{
+            $t('common.resendIn', { seconds: remaining })
+          }}</template>
+          <template v-else>{{ $t('auth.checkEmail.resend') }}</template>
         </AppButton>
       </form>
 
@@ -137,7 +133,7 @@ async function onResend() {
           :to="{ name: 'login' }"
           class="font-medium text-text-primary underline decoration-border-strong decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-text-primary motion-reduce:transition-none"
         >
-          Voltar ao login
+          {{ $t('auth.backToLogin') }}
         </RouterLink>
       </p>
     </div>

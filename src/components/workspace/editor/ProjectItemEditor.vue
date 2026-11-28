@@ -22,34 +22,44 @@ function onTechnologiesChange() {
 
 <template>
   <EditorItemCard
-    :title="project.name || 'Novo projeto'"
-    :subtitle="project.technologies.join(' · ') || 'Tecnologias não informadas'"
-    :remove-label="`Remover projeto ${project.name || 'novo projeto'}`"
+    :title="project.name || $t('editor.projects.newItem')"
+    :subtitle="project.technologies.join(' · ') || $t('editor.projects.noTech')"
+    :remove-label="
+      $t('editor.projects.removeAria', { name: project.name || $t('editor.projects.removeNew') })
+    "
     @remove="store.removeProject(project.id)"
   >
     <div class="grid gap-4 sm:grid-cols-2">
-      <AppInput v-model="project.name" label="Nome do projeto" placeholder="Nome" />
-      <AppInput v-model="project.url" label="URL do projeto" placeholder="https://exemplo.com" />
+      <AppInput
+        v-model="project.name"
+        :label="$t('editor.projects.name')"
+        :placeholder="$t('editor.projects.namePlaceholder')"
+      />
+      <AppInput
+        v-model="project.url"
+        :label="$t('editor.projects.url')"
+        :placeholder="$t('editor.projects.urlPlaceholder')"
+      />
       <AppInput
         v-model="project.repository"
-        label="URL do repositório"
-        placeholder="https://github.com/usuario/projeto"
+        :label="$t('editor.projects.repository')"
+        :placeholder="$t('editor.projects.repositoryPlaceholder')"
       />
     </div>
 
     <div class="mt-4 space-y-4">
       <TagsInput
         v-model="project.technologies"
-        label="Tecnologias"
-        placeholder="Ex.: Vue 3, Go"
+        :label="$t('editor.projects.technologies')"
+        :placeholder="$t('editor.projects.technologiesPlaceholder')"
         @change="onTechnologiesChange"
       />
 
       <AppTextarea
         v-model="project.description"
-        label="Descrição"
+        :label="$t('editor.projects.description2')"
         :rows="3"
-        placeholder="O que o projeto faz e qual foi o seu papel."
+        :placeholder="$t('editor.projects.descriptionPlaceholder')"
       />
     </div>
   </EditorItemCard>

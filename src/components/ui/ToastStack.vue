@@ -50,7 +50,7 @@ const iconClasses = {
       <button
         type="button"
         class="rounded-md p-1 text-text-muted transition-colors hover:bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        aria-label="Fechar notificação"
+        :aria-label="$t('common.notificationClose')"
         @click="dismissToast(toast.id)"
       >
         <X class="size-4" aria-hidden="true" />

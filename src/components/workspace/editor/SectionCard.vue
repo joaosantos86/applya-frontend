@@ -24,7 +24,7 @@ withDefaults(
       </div>
 
       <span v-if="badge !== undefined" class="shrink-0 text-xs text-text-muted tabular-nums">
-        {{ badge }} {{ badge === 1 ? 'item' : 'itens' }}
+        {{ badge }} {{ badge === 1 ? $t('editor.item.badgeOne') : $t('editor.item.badgeMany') }}
       </span>
     </header>
 

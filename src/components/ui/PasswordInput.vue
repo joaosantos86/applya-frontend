@@ -59,7 +59,7 @@ function toggleVisibility() {
       <button
         type="button"
         class="rounded-md p-1.5 text-text-muted transition-colors duration-150 hover:bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
-        :aria-label="visible ? 'Ocultar senha' : 'Mostrar senha'"
+        :aria-label="visible ? $t('common.password.hide') : $t('common.password.show')"
         :aria-pressed="visible"
         :disabled="disabled"
         @click="toggleVisibility"
